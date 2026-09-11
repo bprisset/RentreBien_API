@@ -103,7 +103,7 @@ Lister les routes :
 php artisan route:list
 ```
 
-Lancer les tests :
+Lancer les tests : 
 
 ```bash
 php artisan test
