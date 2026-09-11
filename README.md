@@ -108,4 +108,3 @@ Lancer les tests :
 ```bash
 php artisan test
 ```
-# RentreBien_API
