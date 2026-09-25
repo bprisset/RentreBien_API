@@ -4,6 +4,8 @@ services:
       context: .
     ports:
       - "8082:8082"
+    env_file:
+      - .env
     environment:
       APP_ENV: local
       APP_DEBUG: "true"
