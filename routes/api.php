@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\BusController;
+use App\Http\Controllers\YeloController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -50,3 +52,9 @@ Route::get('/health', function () {
         'status' => 'ok',
     ]);
 });
+
+Route::get('/yelo/stations', [YeloController::class, 'stations']);
+Route::get('/yelo/stations/nearby', [YeloController::class, 'nearbyStations']);
+
+Route::get('/bus/stops', [BusController::class, 'stops']);
+Route::get('/bus/stops/nearby', [BusController::class, 'nearbyStops']);
