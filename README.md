@@ -211,6 +211,8 @@ Sortie avec `horaire` : le meme champ `arrets`, plus `horaire`, `horaire_max` et
 
 ## Lancer avec Docker
 
+Le fichier `.env` local (voir plus haut) est transmis au container via `env_file` dans `docker-compose.yml` : verifie qu'il existe et contient une vraie valeur pour `YELO_AGGLO_API_KEY` avant de builder, sinon la route Yelo retombe silencieusement (avec un log d'avertissement) sur le flux GBFS statique.
+
 Construire et lancer le container :
 
 ```bash
@@ -221,6 +223,12 @@ Tester :
 
 ```bash
 curl http://localhost:8082/api/health
+```
+
+En cas de doute sur une route externe (Yelo, Bus), suivre les logs applicatifs (`LOG_CHANNEL=stderr`, donc directement dans stdout du container) :
+
+```bash
+docker compose logs -f api
 ```
 
 ## Deploiement Koyeb
@@ -239,7 +247,13 @@ DB_DATABASE=/var/www/html/database/database.sqlite
 SESSION_DRIVER=file
 CACHE_STORE=file
 QUEUE_CONNECTION=sync
+YELO_GBFS_URL=https://opendata.agglo-larochelle.fr/sites/default/files/dataset/2dc/df9ac-ca89-4e3f-af7e-5d75f255ee5e/gbfs.json
+YELO_AGGLO_API_URL=https://api.agglo-larochelle.fr/production/yelo-api
+YELO_AGGLO_API_KEY=ta-cle-agglo-la-rochelle
+BUS_GTFS_ZIP_URL=https://www.data.gouv.fr/api/1/datasets/r/030b9c31-4237-4355-a4d5-842861d225be
 ```
+
+Sans `YELO_AGGLO_API_KEY`, `/api/yelo/stations` fonctionne quand meme mais bascule sur le flux GBFS statique (moins a jour) au lieu de l'API temps reel de l'agglo.
 
 Koyeb fournit automatiquement `PORT` pour les services web. Le Dockerfile utilise cette variable, avec `8082` comme valeur par defaut.
 

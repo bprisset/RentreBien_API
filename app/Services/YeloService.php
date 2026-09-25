@@ -2,19 +2,36 @@
 
 namespace App\Services;
 
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 class YeloService
 {
+    private const DISPLAY_TIMEZONE = 'Europe/Paris';
+
     public function __construct(
         private readonly GeoService $geoService,
     ) {
     }
 
-    public function normalizeStations(array $stations): Collection
+    public function normalizeTimestamp(?string $timestamp): ?string
+    {
+        return $timestamp !== null
+            ? Carbon::parse($timestamp)->setTimezone(self::DISPLAY_TIMEZONE)->toIso8601String()
+            : null;
+    }
+
+    public function normalizeRealtimeStations(array $stations): Collection
     {
         return collect($stations)
-            ->map(fn (array $station) => $this->normalizeStation($station))
+            ->map(fn (array $station) => $this->normalizeRealtimeStation($station))
+            ->values();
+    }
+
+    public function normalizeGbfsStations(array $stations): Collection
+    {
+        return collect($stations)
+            ->map(fn (array $station) => $this->normalizeGbfsStation($station))
             ->values();
     }
 
@@ -33,11 +50,23 @@ class YeloService
             ->values();
     }
 
-    private function normalizeStation(array $station): array
+    private function normalizeRealtimeStation(array $station): array
+    {
+        return [
+            'id' => $station['id'] ?? null,
+            'name' => $station['name'] ?? null,
+            'lat' => $station['latitude'] ?? null,
+            'lon' => $station['longitude'] ?? null,
+            'places_disponibles' => $station['empty_slots'] ?? null,
+            'velos_disponibles' => $station['free_bikes'] ?? null,
+        ];
+    }
+
+    private function normalizeGbfsStation(array $station): array
     {
         return [
             'id' => $station['station_id'] ?? null,
-            'name' => $this->extractName($station),
+            'name' => $this->extractGbfsName($station),
             'lat' => $station['lat'] ?? null,
             'lon' => $station['lon'] ?? null,
             'places_disponibles' => $station['num_docks_available'] ?? null,
@@ -45,7 +74,7 @@ class YeloService
         ];
     }
 
-    private function extractName(array $station): ?string
+    private function extractGbfsName(array $station): ?string
     {
         return collect($station['name'] ?? [])->firstWhere('language', 'fr')['text']
             ?? $station['name'][0]['text']

@@ -9,8 +9,6 @@ use ZipArchive;
 
 class BusProvider
 {
-    private const GTFS_ZIP_URL = 'https://www.data.gouv.fr/api/1/datasets/r/030b9c31-4237-4355-a4d5-842861d225be';
-
     private const GTFS_DIRECTORY = 'gtfs';
 
     private const CACHE_TTL_HOURS = 24;
@@ -100,7 +98,7 @@ class BusProvider
         $disk->makeDirectory(self::GTFS_DIRECTORY);
 
         $zipPath = $disk->path(self::GTFS_DIRECTORY.'/gtfs.zip');
-        file_put_contents($zipPath, Http::get(self::GTFS_ZIP_URL)->throw()->body());
+        file_put_contents($zipPath, Http::get(config('services.bus.gtfs_zip_url'))->throw()->body());
 
         $zip = new ZipArchive();
         $zip->open($zipPath);
