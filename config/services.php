@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'yelo' => [
+        'gbfs_url' => env('YELO_GBFS_URL', 'https://opendata.agglo-larochelle.fr/sites/default/files/dataset/2dc/df9ac-ca89-4e3f-af7e-5d75f255ee5e/gbfs.json'),
+        'agglo_api_url' => env('YELO_AGGLO_API_URL', 'https://api.agglo-larochelle.fr/production/yelo-api'),
+        'agglo_api_key' => env('YELO_AGGLO_API_KEY'),
+    ],
+
+    'bus' => [
+        'gtfs_zip_url' => env('BUS_GTFS_ZIP_URL', 'https://www.data.gouv.fr/api/1/datasets/r/030b9c31-4237-4355-a4d5-842861d225be'),
+    ],
+
 ];
