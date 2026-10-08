@@ -9,6 +9,12 @@ class BusService
 {
     private const SCHEDULE_WINDOW_MINUTES = 15;
 
+    // ~5 km/h, meme vitesse que le profil foot-walking d'openrouteservice
+    private const WALK_SPEED_METERS_PER_SECOND = 1.39;
+
+    // Les rues ne vont pas en ligne droite : on majore la distance a vol d'oiseau
+    private const WALK_DETOUR_FACTOR = 1.4;
+
     public function __construct(
         private readonly GeoService $geoService,
     ) {
@@ -43,7 +49,172 @@ class BusService
         return $this->indexCsvFile($tripsFilePath, 'trip_id', fn (array $row) => [
             'route_id' => $row['route_id'] ?? null,
             'headsign' => $row['trip_headsign'] ?: null,
+            'shape_id' => ($row['shape_id'] ?? '') ?: null,
         ]);
+    }
+
+    public function timeToSeconds(string $time): int
+    {
+        [$hour, $minute, $second] = array_map('intval', array_pad(explode(':', $time), 3, '0'));
+
+        return $hour * 3600 + $minute * 60 + $second;
+    }
+
+    public function estimateWalkSeconds(float $distanceMeters): int
+    {
+        return (int) ceil($distanceMeters * self::WALK_DETOUR_FACTOR / self::WALK_SPEED_METERS_PER_SECOND);
+    }
+
+    /**
+     * Cherche le bus direct (sans correspondance) le plus rapide entre un arret proche du depart et un arret
+     * proche de l'arrivee, sans tenir compte des horaires (marche + temps de trajet en bus + marche).
+     *
+     * @param  array<string, int>  $originStops  stop_id => temps de marche (s) depuis le point de depart
+     * @param  array<string, int>  $destinationStops  stop_id => temps de marche (s) jusqu'au point d'arrivee
+     */
+    public function findBestDirectTrip(string $stopTimesFilePath, array $originStops, array $destinationStops): ?array
+    {
+        $handle = fopen($stopTimesFilePath, 'r');
+        $columns = array_flip(fgetcsv($handle));
+
+        $boardings = [];
+        $alightings = [];
+
+        while (($row = fgetcsv($handle)) !== false) {
+            $stopId = $row[$columns['stop_id']] ?? null;
+            $isOrigin = isset($originStops[$stopId]);
+            $isDestination = isset($destinationStops[$stopId]);
+
+            if (! $isOrigin && ! $isDestination) {
+                continue;
+            }
+
+            $tripId = $row[$columns['trip_id']];
+            $sequence = (int) $row[$columns['stop_sequence']];
+
+            if ($isOrigin && ($row[$columns['pickup_type']] ?? '0') !== '1') {
+                $boardings[$tripId][] = [
+                    'stop_id' => $stopId,
+                    'sequence' => $sequence,
+                    'time' => $this->timeToSeconds($row[$columns['departure_time']]),
+                ];
+            }
+
+            if ($isDestination && ($row[$columns['drop_off_type']] ?? '0') !== '1') {
+                $alightings[$tripId][] = [
+                    'stop_id' => $stopId,
+                    'sequence' => $sequence,
+                    'time' => $this->timeToSeconds($row[$columns['arrival_time']]),
+                ];
+            }
+        }
+
+        fclose($handle);
+
+        $best = null;
+
+        foreach ($boardings as $tripId => $tripBoardings) {
+            foreach ($tripBoardings as $boarding) {
+                foreach ($alightings[$tripId] ?? [] as $alighting) {
+                    if ($alighting['sequence'] <= $boarding['sequence']) {
+                        continue;
+                    }
+
+                    $rideSeconds = $alighting['time'] - $boarding['time'];
+                    $totalSeconds = $originStops[$boarding['stop_id']] + $rideSeconds + $destinationStops[$alighting['stop_id']];
+
+                    if ($best === null || $totalSeconds < $best['total_seconds']) {
+                        $best = [
+                            'trip_id' => $tripId,
+                            'boarding_stop_id' => $boarding['stop_id'],
+                            'alighting_stop_id' => $alighting['stop_id'],
+                            'ride_seconds' => $rideSeconds,
+                            'total_seconds' => $totalSeconds,
+                        ];
+                    }
+                }
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * @return array<int, array{lat: float, lon: float}>
+     */
+    public function loadShapePoints(string $shapesFilePath, string $shapeId): array
+    {
+        $handle = fopen($shapesFilePath, 'r');
+        $columns = array_flip(fgetcsv($handle));
+
+        $points = [];
+
+        while (($line = fgets($handle)) !== false) {
+            // Filtre rapide sur la ligne brute avant de parser le CSV (shapes.txt fait ~100 000 lignes)
+            if (! str_contains($line, $shapeId)) {
+                continue;
+            }
+
+            $row = str_getcsv($line);
+
+            if (($row[$columns['shape_id']] ?? null) !== $shapeId) {
+                continue;
+            }
+
+            $points[(int) $row[$columns['shape_pt_sequence']]] = [
+                'lat' => (float) $row[$columns['shape_pt_lat']],
+                'lon' => (float) $row[$columns['shape_pt_lon']],
+            ];
+        }
+
+        fclose($handle);
+
+        ksort($points);
+
+        return array_values($points);
+    }
+
+    /**
+     * Garde la portion du trace de la ligne comprise entre l'arret de montee et l'arret de descente.
+     */
+    public function cutShapeBetweenStops(array $shapePoints, array $fromStop, array $toStop): array
+    {
+        $fromIndex = $this->closestPointIndex($shapePoints, $fromStop, 0);
+        $toIndex = $this->closestPointIndex($shapePoints, $toStop, $fromIndex);
+
+        return [
+            ['lat' => $fromStop['lat'], 'lon' => $fromStop['lon']],
+            ...array_slice($shapePoints, $fromIndex, $toIndex - $fromIndex + 1),
+            ['lat' => $toStop['lat'], 'lon' => $toStop['lon']],
+        ];
+    }
+
+    public function traceLengthInMeters(array $trace): float
+    {
+        $length = 0.0;
+
+        for ($i = 1, $count = count($trace); $i < $count; $i++) {
+            $length += $this->geoService->distanceInMeters($trace[$i - 1]['lat'], $trace[$i - 1]['lon'], $trace[$i]['lat'], $trace[$i]['lon']);
+        }
+
+        return $length;
+    }
+
+    private function closestPointIndex(array $points, array $target, int $startIndex): int
+    {
+        $bestIndex = $startIndex;
+        $bestDistance = INF;
+
+        for ($i = $startIndex, $count = count($points); $i < $count; $i++) {
+            $distance = $this->geoService->distanceInMeters($target['lat'], $target['lon'], $points[$i]['lat'], $points[$i]['lon']);
+
+            if ($distance < $bestDistance) {
+                $bestDistance = $distance;
+                $bestIndex = $i;
+            }
+        }
+
+        return $bestIndex;
     }
 
     public function loadStopsIndex(string $stopsFilePath): array

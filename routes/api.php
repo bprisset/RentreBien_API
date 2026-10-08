@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BusController;
+use App\Http\Controllers\ItineraireController;
 use App\Http\Controllers\YeloController;
 use Illuminate\Support\Facades\Route;
 
@@ -58,3 +59,5 @@ Route::get('/yelo/stations/nearby', [YeloController::class, 'nearbyStations']);
 
 Route::get('/bus/stops', [BusController::class, 'stops']);
 Route::get('/bus/stops/nearby', [BusController::class, 'nearbyStops']);
+
+Route::get('/itineraire', [ItineraireController::class, 'calculer']);
