@@ -57,7 +57,7 @@ http://localhost:8082/api/hello
 
 ## Routes API
 
-Les 4 routes ci-dessous utilisent le verbe `GET` mais attendent un corps JSON (`Content-Type: application/json`) pour les entrees. Une entree invalide renvoie un statut `422` avec le detail des erreurs de validation.
+Les routes ci-dessous utilisent le verbe `GET` mais attendent un corps JSON (`Content-Type: application/json`) pour les entrees. Une entree invalide renvoie un statut `422` avec le detail des erreurs de validation.
 
 ### GET /api/yelo/stations
 
@@ -209,6 +209,69 @@ Sortie avec `horaire` : le meme champ `arrets`, plus `horaire`, `horaire_max` et
 }
 ```
 
+### GET /api/itineraire
+
+Calcule un itineraire entre deux points. Les trajets a pied et a velo sont calcules par l'API [openrouteservice](https://openrouteservice.org/), ce qui necessite `ORS_API_KEY` (cle gratuite a creer sur openrouteservice.org). Le trajet en bus combine les donnees GTFS (voir `/api/bus/stops`) et openrouteservice pour la marche jusqu'a l'arret et depuis l'arret.
+
+Entree :
+
+```json
+{
+    "depart": { "lat": 46.1590, "lon": -1.1520 },
+    "arrivee": { "lat": 46.1450, "lon": -1.1560 },
+    "profil": "bus"
+}
+```
+
+- `depart.lat`, `arrivee.lat` : nombre, requis, entre -90 et 90
+- `depart.lon`, `arrivee.lon` : nombre, requis, entre -180 et 180
+- `profil` : chaine, optionnelle, parmi `foot-walking` (defaut), `cycling`, `bus`
+
+Sortie pour `foot-walking` et `cycling` :
+
+```json
+{
+    "profil": "cycling",
+    "distance_metres": 1992,
+    "duree_secondes": 461,
+    "trace": [
+        { "lat": 46.15895, "lon": -1.151938 },
+        { "lat": 46.145071, "lon": -1.15605 }
+    ]
+}
+```
+
+Sortie pour `bus` : meme format, plus le bus a prendre. `duree_secondes` couvre la marche jusqu'a l'arret, le trajet en bus et la marche jusqu'a l'arrivee, sans le temps d'attente (les horaires sont geres cote front, via `/api/bus/stops/nearby`).
+
+```json
+{
+    "profil": "bus",
+    "distance_metres": 2521,
+    "duree_secondes": 659,
+    "bus": {
+        "ligne": "4",
+        "destination": "Les Minimes",
+        "arret_depart": "Dames Blanches (Saint-Sauveur)",
+        "arret_arrivee": "Le Lac"
+    },
+    "trace": [
+        { "lat": 46.15895, "lon": -1.151938 },
+        { "lat": 46.145071, "lon": -1.15605 }
+    ]
+}
+```
+
+`trace` contient la liste des points de l'itineraire dans l'ordre, a tracer sur la carte cote mobile. Pour le bus, elle enchaine la marche jusqu'a l'arret, le trace reel de la ligne puis la marche jusqu'a l'arrivee.
+
+Le calcul bus cherche, parmi les arrets a moins de 500m du depart et de l'arrivee, la ligne de bus **directe** (sans correspondance) qui donne le trajet le plus court (marche + bus + marche), sans tenir compte des horaires.
+
+Erreurs specifiques :
+
+- `422` : aucun itineraire trouve entre les deux points (ex : point en mer), ou aucun bus direct pour le profil `bus`
+- `429` : quota openrouteservice depasse
+- `502` : openrouteservice injoignable ou en erreur
+- `503` : `ORS_API_KEY` non configuree
+
 ## Lancer avec Docker
 
 Le fichier `.env` local (voir plus haut) est transmis au container via `env_file` dans `docker-compose.yml` : verifie qu'il existe et contient une vraie valeur pour `YELO_AGGLO_API_KEY` avant de builder, sinon la route Yelo retombe silencieusement (avec un log d'avertissement) sur le flux GBFS statique.
@@ -251,6 +314,8 @@ YELO_GBFS_URL=https://opendata.agglo-larochelle.fr/sites/default/files/dataset/2
 YELO_AGGLO_API_URL=https://api.agglo-larochelle.fr/production/yelo-api
 YELO_AGGLO_API_KEY=ta-cle-agglo-la-rochelle
 BUS_GTFS_ZIP_URL=https://www.data.gouv.fr/api/1/datasets/r/030b9c31-4237-4355-a4d5-842861d225be
+ORS_API_URL=https://api.openrouteservice.org
+ORS_API_KEY=ta-cle-openrouteservice
 ```
 
 Sans `YELO_AGGLO_API_KEY`, `/api/yelo/stations` fonctionne quand meme mais bascule sur le flux GBFS statique (moins a jour) au lieu de l'API temps reel de l'agglo.
