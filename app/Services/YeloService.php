@@ -49,10 +49,24 @@ class YeloService
             ->values();
     }
 
-    public function findClosestAvailableStation(Collection $stations, float $lat, float $lon): ?array
+    public function findClosestStationWithAvailableBike(Collection $stations, float $lat, float $lon): ?array
     {
+        return $this->findClosestStation($stations, $lat, $lon, 'velos_disponibles');
+    }
+
+    public function findClosestStationWithAvailableDock(Collection $stations, float $lat, float $lon): ?array
+    {
+        return $this->findClosestStation($stations, $lat, $lon, 'places_disponibles');
+    }
+
+    private function findClosestStation(
+        Collection $stations,
+        float $lat,
+        float $lon,
+        string $availabilityField,
+    ): ?array {
         return $stations
-            ->filter(fn (array $station) => ($station['places_disponibles'] ?? 0) > 0
+            ->filter(fn (array $station) => ($station[$availabilityField] ?? 0) > 0
                 && is_numeric($station['lat'] ?? null)
                 && is_numeric($station['lon'] ?? null))
             ->map(function (array $station) use ($lat, $lon) {

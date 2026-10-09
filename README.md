@@ -227,7 +227,7 @@ Entree :
 - `depart.lon`, `arrivee.lon` : nombre, requis, entre -180 et 180
 - `profil` : chaine, optionnelle, parmi `foot-walking` (defaut), `cycling`, `bus`
 
-Le profil `cycling` est dedie aux velos Yelo : il cherche la station avec une place disponible (`places_disponibles > 0`) la plus proche de l'arrivee, calcule le trajet a velo jusqu'a cette station, puis le trajet a pied entre la station et l'arrivee.
+Le profil `cycling` est dedie aux velos Yelo. Il cherche la station avec un velo disponible (`velos_disponibles > 0`) la plus proche du depart et la station avec une place disponible (`places_disponibles > 0`) la plus proche de l'arrivee. Il calcule ensuite trois segments : marche jusqu'a la station de depart, velo entre les deux stations, puis marche jusqu'a l'arrivee.
 
 Sortie pour `foot-walking` :
 
@@ -243,13 +243,21 @@ Sortie pour `foot-walking` :
 }
 ```
 
-Sortie pour `cycling` : meme format, plus la station Yelo dans laquelle deposer le velo. La distance, la duree et la trace cumulent le trajet a velo puis le trajet a pied.
+Sortie pour `cycling` : meme format, plus les stations Yelo de prise et de restitution. La distance, la duree et la trace cumulent la marche, le trajet a velo puis la marche finale.
 
 ```json
 {
     "profil": "cycling",
     "distance_metres": 2150,
     "duree_secondes": 581,
+    "station_depart": {
+        "id": "54",
+        "name": "54 La Corniche",
+        "lat": 46.15354919433594,
+        "lon": -1.1769599914550781,
+        "velos_disponibles": 3,
+        "distance_depart_metres": 96
+    },
     "station_arrivee": {
         "id": "14",
         "name": "05 Place de Verdun",
@@ -291,7 +299,7 @@ Le calcul bus cherche, parmi les arrets a moins de 500m du depart et de l'arrive
 
 Erreurs specifiques :
 
-- `422` : aucun itineraire trouve entre les deux points (ex : point en mer), aucun bus direct pour le profil `bus`, ou aucune station avec une place libre pour le profil `cycling`
+- `422` : aucun itineraire trouve entre les deux points (ex : point en mer), aucun bus direct pour le profil `bus`, aucune station avec un velo disponible au depart, ou aucune station avec une place libre a l'arrivee pour le profil `cycling`
 - `429` : quota openrouteservice depasse
 - `502` : openrouteservice injoignable ou en erreur
 - `503` : `ORS_API_KEY` non configuree

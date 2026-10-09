@@ -39,21 +39,42 @@ class ItineraireService
         ];
     }
 
-    public function buildCyclingItineraire(array $cyclingToStation, array $station, array $walkFromStation): array
-    {
+    public function buildCyclingItineraire(
+        array $walkToDepartureStation,
+        array $departureStation,
+        array $cyclingBetweenStations,
+        array $arrivalStation,
+        array $walkFromArrivalStation,
+    ): array {
         return [
             'profil' => 'cycling',
-            'distance_metres' => $cyclingToStation['distance_metres'] + $walkFromStation['distance_metres'],
-            'duree_secondes' => $cyclingToStation['duree_secondes'] + $walkFromStation['duree_secondes'],
-            'station_arrivee' => [
-                'id' => $station['id'],
-                'name' => $station['name'],
-                'lat' => $station['lat'],
-                'lon' => $station['lon'],
-                'places_disponibles' => $station['places_disponibles'],
-                'distance_arrivee_metres' => $station['distance_metres'],
+            'distance_metres' => $walkToDepartureStation['distance_metres']
+                + $cyclingBetweenStations['distance_metres']
+                + $walkFromArrivalStation['distance_metres'],
+            'duree_secondes' => $walkToDepartureStation['duree_secondes']
+                + $cyclingBetweenStations['duree_secondes']
+                + $walkFromArrivalStation['duree_secondes'],
+            'station_depart' => [
+                'id' => $departureStation['id'],
+                'name' => $departureStation['name'],
+                'lat' => $departureStation['lat'],
+                'lon' => $departureStation['lon'],
+                'velos_disponibles' => $departureStation['velos_disponibles'],
+                'distance_depart_metres' => $departureStation['distance_metres'],
             ],
-            'trace' => [...$cyclingToStation['trace'], ...$walkFromStation['trace']],
+            'station_arrivee' => [
+                'id' => $arrivalStation['id'],
+                'name' => $arrivalStation['name'],
+                'lat' => $arrivalStation['lat'],
+                'lon' => $arrivalStation['lon'],
+                'places_disponibles' => $arrivalStation['places_disponibles'],
+                'distance_arrivee_metres' => $arrivalStation['distance_metres'],
+            ],
+            'trace' => [
+                ...$walkToDepartureStation['trace'],
+                ...$cyclingBetweenStations['trace'],
+                ...$walkFromArrivalStation['trace'],
+            ],
         ];
     }
 }
