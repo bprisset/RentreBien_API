@@ -39,12 +39,12 @@ class ItineraireService
         ];
     }
 
-    public function buildBikeItineraire(array $bikeToStation, array $station, array $walkFromStation): array
+    public function buildCyclingItineraire(array $cyclingToStation, array $station, array $walkFromStation): array
     {
         return [
-            'profil' => 'bike',
-            'distance_metres' => $bikeToStation['distance_metres'] + $walkFromStation['distance_metres'],
-            'duree_secondes' => $bikeToStation['duree_secondes'] + $walkFromStation['duree_secondes'],
+            'profil' => 'cycling',
+            'distance_metres' => $cyclingToStation['distance_metres'] + $walkFromStation['distance_metres'],
+            'duree_secondes' => $cyclingToStation['duree_secondes'] + $walkFromStation['duree_secondes'],
             'station_arrivee' => [
                 'id' => $station['id'],
                 'name' => $station['name'],
@@ -53,7 +53,7 @@ class ItineraireService
                 'places_disponibles' => $station['places_disponibles'],
                 'distance_arrivee_metres' => $station['distance_metres'],
             ],
-            'trace' => [...$bikeToStation['trace'], ...$walkFromStation['trace']],
+            'trace' => [...$cyclingToStation['trace'], ...$walkFromStation['trace']],
         ];
     }
 }

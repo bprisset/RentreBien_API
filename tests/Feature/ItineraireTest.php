@@ -24,7 +24,7 @@ class ItineraireTest extends TestCase
         Http::preventStrayRequests();
     }
 
-    public function test_bike_profile_uses_the_closest_station_with_an_available_dock(): void
+    public function test_cycling_profile_uses_the_closest_station_with_an_available_dock(): void
     {
         Http::fake(function (Request $request) {
             if ($request->url() === 'https://yelo.test/bikes-real-time.json') {
@@ -82,13 +82,13 @@ class ItineraireTest extends TestCase
         $response = $this->getJson('/api/itineraire?'.http_build_query([
             'depart' => ['lat' => 46.15, 'lon' => -1.15],
             'arrivee' => ['lat' => 46.16, 'lon' => -1.16],
-            'profil' => 'bike',
+            'profil' => 'cycling',
         ]));
 
         $response
             ->assertOk()
             ->assertJson([
-                'profil' => 'bike',
+                'profil' => 'cycling',
                 'distance_metres' => 1150,
                 'duree_secondes' => 420,
                 'station_arrivee' => [
@@ -113,7 +113,7 @@ class ItineraireTest extends TestCase
             && $request->data()['coordinates'] === [[-1.161, 46.161], [-1.16, 46.16]]);
     }
 
-    public function test_bike_profile_returns_422_when_no_station_has_an_available_dock(): void
+    public function test_cycling_profile_returns_422_when_no_station_has_an_available_dock(): void
     {
         Http::fake([
             'https://yelo.test/bikes-real-time.json' => Http::response([
@@ -135,7 +135,7 @@ class ItineraireTest extends TestCase
         $response = $this->getJson('/api/itineraire?'.http_build_query([
             'depart' => ['lat' => 46.15, 'lon' => -1.15],
             'arrivee' => ['lat' => 46.16, 'lon' => -1.16],
-            'profil' => 'bike',
+            'profil' => 'cycling',
         ]));
 
         $response
