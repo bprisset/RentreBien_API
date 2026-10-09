@@ -225,7 +225,9 @@ Entree :
 
 - `depart.lat`, `arrivee.lat` : nombre, requis, entre -90 et 90
 - `depart.lon`, `arrivee.lon` : nombre, requis, entre -180 et 180
-- `profil` : chaine, optionnelle, parmi `foot-walking` (defaut), `cycling`, `bus`
+- `profil` : chaine, optionnelle, parmi `foot-walking` (defaut), `cycling`, `bike`, `bus`
+
+Le profil `cycling` calcule un trajet direct a velo. Le profil `bike` est dedie aux velos Yelo : il cherche la station avec une place disponible (`places_disponibles > 0`) la plus proche de l'arrivee, calcule le trajet a velo jusqu'a cette station, puis le trajet a pied entre la station et l'arrivee.
 
 Sortie pour `foot-walking` et `cycling` :
 
@@ -234,6 +236,28 @@ Sortie pour `foot-walking` et `cycling` :
     "profil": "cycling",
     "distance_metres": 1992,
     "duree_secondes": 461,
+    "trace": [
+        { "lat": 46.15895, "lon": -1.151938 },
+        { "lat": 46.145071, "lon": -1.15605 }
+    ]
+}
+```
+
+Sortie pour `bike` : meme format, plus la station Yelo dans laquelle deposer le velo. La distance, la duree et la trace cumulent le trajet a velo puis le trajet a pied.
+
+```json
+{
+    "profil": "bike",
+    "distance_metres": 2150,
+    "duree_secondes": 581,
+    "station_arrivee": {
+        "id": "14",
+        "name": "05 Place de Verdun",
+        "lat": 46.1627349853516,
+        "lon": -1.15256094932556,
+        "places_disponibles": 6,
+        "distance_arrivee_metres": 143
+    },
     "trace": [
         { "lat": 46.15895, "lon": -1.151938 },
         { "lat": 46.145071, "lon": -1.15605 }
@@ -267,7 +291,7 @@ Le calcul bus cherche, parmi les arrets a moins de 500m du depart et de l'arrive
 
 Erreurs specifiques :
 
-- `422` : aucun itineraire trouve entre les deux points (ex : point en mer), ou aucun bus direct pour le profil `bus`
+- `422` : aucun itineraire trouve entre les deux points (ex : point en mer), aucun bus direct pour le profil `bus`, ou aucune station avec une place libre pour le profil `bike`
 - `429` : quota openrouteservice depasse
 - `502` : openrouteservice injoignable ou en erreur
 - `503` : `ORS_API_KEY` non configuree

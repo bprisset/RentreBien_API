@@ -38,4 +38,22 @@ class ItineraireService
             'trace' => [...$walkToStop['trace'], ...$bus['trace'], ...$walkFromStop['trace']],
         ];
     }
+
+    public function buildBikeItineraire(array $bikeToStation, array $station, array $walkFromStation): array
+    {
+        return [
+            'profil' => 'bike',
+            'distance_metres' => $bikeToStation['distance_metres'] + $walkFromStation['distance_metres'],
+            'duree_secondes' => $bikeToStation['duree_secondes'] + $walkFromStation['duree_secondes'],
+            'station_arrivee' => [
+                'id' => $station['id'],
+                'name' => $station['name'],
+                'lat' => $station['lat'],
+                'lon' => $station['lon'],
+                'places_disponibles' => $station['places_disponibles'],
+                'distance_arrivee_metres' => $station['distance_metres'],
+            ],
+            'trace' => [...$bikeToStation['trace'], ...$walkFromStation['trace']],
+        ];
+    }
 }
