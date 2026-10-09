@@ -52,21 +52,40 @@ class ItineraireProvider
 
     private function getCyclingItineraire(array $depart, array $arrivee): array
     {
-        $station = $this->yeloProvider->findClosestAvailableStation($arrivee['lat'], $arrivee['lon']);
+        $stations = $this->yeloProvider->findTripStations(
+            $depart['lat'],
+            $depart['lon'],
+            $arrivee['lat'],
+            $arrivee['lon'],
+        );
 
-        if ($station === null) {
+        if ($stations['depart'] === null) {
+            $this->fail(422, 'Aucune station Yelo ne dispose d\'un velo disponible.');
+        }
+
+        if ($stations['arrivee'] === null) {
             $this->fail(422, 'Aucune station Yelo ne dispose d\'une place libre.');
         }
 
-        $stationCoordinates = [
-            'lat' => (float) $station['lat'],
-            'lon' => (float) $station['lon'],
+        $departureStationCoordinates = [
+            'lat' => (float) $stations['depart']['lat'],
+            'lon' => (float) $stations['depart']['lon'],
+        ];
+        $arrivalStationCoordinates = [
+            'lat' => (float) $stations['arrivee']['lat'],
+            'lon' => (float) $stations['arrivee']['lon'],
         ];
 
         return $this->itineraireService->buildCyclingItineraire(
-            $this->fetchRoute(self::ORS_PROFIL_CYCLING, $depart, $stationCoordinates),
-            $station,
-            $this->fetchRoute(self::ORS_PROFIL_WALKING, $stationCoordinates, $arrivee),
+            $this->fetchRoute(self::ORS_PROFIL_WALKING, $depart, $departureStationCoordinates),
+            $stations['depart'],
+            $this->fetchRoute(
+                self::ORS_PROFIL_CYCLING,
+                $departureStationCoordinates,
+                $arrivalStationCoordinates,
+            ),
+            $stations['arrivee'],
+            $this->fetchRoute(self::ORS_PROFIL_WALKING, $arrivalStationCoordinates, $arrivee),
         );
     }
 

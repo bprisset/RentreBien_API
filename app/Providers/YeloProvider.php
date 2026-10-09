@@ -42,11 +42,26 @@ class YeloProvider
         ];
     }
 
-    public function findClosestAvailableStation(float $lat, float $lon): ?array
-    {
+    public function findTripStations(
+        float $departureLat,
+        float $departureLon,
+        float $arrivalLat,
+        float $arrivalLon,
+    ): array {
         [$stations] = $this->fetchNormalizedStations();
 
-        return $this->yeloService->findClosestAvailableStation($stations, $lat, $lon);
+        return [
+            'depart' => $this->yeloService->findClosestStationWithAvailableBike(
+                $stations,
+                $departureLat,
+                $departureLon,
+            ),
+            'arrivee' => $this->yeloService->findClosestStationWithAvailableDock(
+                $stations,
+                $arrivalLat,
+                $arrivalLon,
+            ),
+        ];
     }
 
     /**
