@@ -13,25 +13,25 @@ class ItineraireProvider
 {
     public const PROFIL_BUS = 'bus';
 
+    public const PROFIL_CYCLING = 'cycling';
+
     public const DEFAULT_PROFIL = 'foot-walking';
 
-    // Profil de l'API => profil openrouteservice
-    public const ORS_PROFILS = [
-        'foot-walking' => 'foot-walking',
-        'cycling' => 'cycling-regular',
-    ];
+    private const ORS_PROFIL_CYCLING = 'cycling-regular';
+
+    private const ORS_PROFIL_WALKING = 'foot-walking';
 
     private const TIMEOUT_SECONDS = 10;
 
     public function __construct(
         private readonly ItineraireService $itineraireService,
         private readonly BusProvider $busProvider,
-    ) {
-    }
+        private readonly YeloProvider $yeloProvider,
+    ) {}
 
     public static function profils(): array
     {
-        return [...array_keys(self::ORS_PROFILS), self::PROFIL_BUS];
+        return [self::DEFAULT_PROFIL, self::PROFIL_CYCLING, self::PROFIL_BUS];
     }
 
     public function getItineraire(array $depart, array $arrivee, string $profil): array
@@ -40,10 +40,34 @@ class ItineraireProvider
             return $this->getBusItineraire($depart, $arrivee);
         }
 
+        if ($profil === self::PROFIL_CYCLING) {
+            return $this->getCyclingItineraire($depart, $arrivee);
+        }
+
         return [
             'profil' => $profil,
-            ...$this->fetchRoute(self::ORS_PROFILS[$profil], $depart, $arrivee),
+            ...$this->fetchRoute(self::ORS_PROFIL_WALKING, $depart, $arrivee),
         ];
+    }
+
+    private function getCyclingItineraire(array $depart, array $arrivee): array
+    {
+        $station = $this->yeloProvider->findClosestAvailableStation($arrivee['lat'], $arrivee['lon']);
+
+        if ($station === null) {
+            $this->fail(422, 'Aucune station Yelo ne dispose d\'une place libre.');
+        }
+
+        $stationCoordinates = [
+            'lat' => (float) $station['lat'],
+            'lon' => (float) $station['lon'],
+        ];
+
+        return $this->itineraireService->buildCyclingItineraire(
+            $this->fetchRoute(self::ORS_PROFIL_CYCLING, $depart, $stationCoordinates),
+            $station,
+            $this->fetchRoute(self::ORS_PROFIL_WALKING, $stationCoordinates, $arrivee),
+        );
     }
 
     private function getBusItineraire(array $depart, array $arrivee): array
@@ -55,9 +79,9 @@ class ItineraireProvider
         }
 
         return $this->itineraireService->buildBusItineraire(
-            $this->fetchRoute('foot-walking', $depart, $bus['arret_depart']),
+            $this->fetchRoute(self::ORS_PROFIL_WALKING, $depart, $bus['arret_depart']),
             $bus,
-            $this->fetchRoute('foot-walking', $bus['arret_arrivee'], $arrivee),
+            $this->fetchRoute(self::ORS_PROFIL_WALKING, $bus['arret_arrivee'], $arrivee),
         );
     }
 

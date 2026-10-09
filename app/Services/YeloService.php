@@ -11,8 +11,7 @@ class YeloService
 
     public function __construct(
         private readonly GeoService $geoService,
-    ) {
-    }
+    ) {}
 
     public function normalizeTimestamp(?string $timestamp): ?string
     {
@@ -48,6 +47,26 @@ class YeloService
             ->filter(fn (array $station) => $station['distance_metres'] !== null && $station['distance_metres'] <= $radiusMeters)
             ->sortBy('distance_metres')
             ->values();
+    }
+
+    public function findClosestAvailableStation(Collection $stations, float $lat, float $lon): ?array
+    {
+        return $stations
+            ->filter(fn (array $station) => ($station['places_disponibles'] ?? 0) > 0
+                && is_numeric($station['lat'] ?? null)
+                && is_numeric($station['lon'] ?? null))
+            ->map(function (array $station) use ($lat, $lon) {
+                $station['distance_metres'] = round($this->geoService->distanceInMeters(
+                    $lat,
+                    $lon,
+                    (float) $station['lat'],
+                    (float) $station['lon'],
+                ));
+
+                return $station;
+            })
+            ->sortBy('distance_metres')
+            ->first();
     }
 
     private function normalizeRealtimeStation(array $station): array

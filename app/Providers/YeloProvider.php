@@ -20,8 +20,7 @@ class YeloProvider
 
     public function __construct(
         private readonly YeloService $yeloService,
-    ) {
-    }
+    ) {}
 
     public function getStations(): array
     {
@@ -41,6 +40,13 @@ class YeloProvider
             'updated_at' => $updatedAt,
             'stations' => $this->yeloService->filterWithinRadius($stations, $lat, $lon, self::NEARBY_RADIUS_METERS),
         ];
+    }
+
+    public function findClosestAvailableStation(float $lat, float $lon): ?array
+    {
+        [$stations] = $this->fetchNormalizedStations();
+
+        return $this->yeloService->findClosestAvailableStation($stations, $lat, $lon);
     }
 
     /**
