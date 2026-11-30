@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Services\YeloService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -17,6 +18,12 @@ class YeloProvider
     private const CACHE_KEY = 'yelo:bikes-real-time';
 
     private const CACHE_TTL_SECONDS = 30;
+
+    // Derniere reponse temps reel valide, servie si l'API temps reel echoue (pas d'expiration)
+    private const LAST_KNOWN_CACHE_KEY = 'yelo:bikes-real-time:last-known';
+
+    // L'API temps reel n'accepte qu'une requete par seconde (HTTP 429 au-dela)
+    private const RATE_LIMIT_RETRY_DELAY_MILLISECONDS = 1100;
 
     public function __construct(
         private readonly YeloService $yeloService,
@@ -76,21 +83,27 @@ class YeloProvider
         }
 
         try {
-            $stations = Cache::remember(self::CACHE_KEY, self::CACHE_TTL_SECONDS, fn () => $this->fetchRealtimeStations());
-
-            return [
-                $this->yeloService->normalizeRealtimeStations($stations),
-                $this->yeloService->normalizeTimestamp($stations[0]['timestamp'] ?? null),
-            ];
+            $stations = Cache::remember(self::CACHE_KEY, self::CACHE_TTL_SECONDS, fn () => $this->fetchRealtimeStationsWithRetry());
         } catch (RequestException|ConnectionException $exception) {
-            Log::warning('Yelo: realtime API call failed, falling back to the static GBFS feed.', [
-                'exception' => $exception::class,
-                'message' => $exception->getMessage(),
-                'status' => $exception instanceof RequestException ? $exception->response->status() : null,
-            ]);
+            $stations = Cache::get(self::LAST_KNOWN_CACHE_KEY);
 
-            return $this->fetchFromGbfs();
+            Log::warning($stations !== null
+                ? 'Yelo: realtime API call failed, serving the last known realtime data.'
+                : 'Yelo: realtime API call failed, falling back to the static GBFS feed.', [
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                    'status' => $exception instanceof RequestException ? $exception->response->status() : null,
+                ]);
+
+            if ($stations === null) {
+                return $this->fetchFromGbfs();
+            }
         }
+
+        return [
+            $this->yeloService->normalizeRealtimeStations($stations),
+            $this->yeloService->normalizeTimestamp($stations[0]['timestamp'] ?? null),
+        ];
     }
 
     /**
@@ -98,12 +111,45 @@ class YeloProvider
      */
     private function fetchFromGbfs(): array
     {
-        $feed = $this->fetchGbfsFeed();
+        try {
+            $feed = $this->fetchGbfsFeed();
+        } catch (RequestException|ConnectionException $exception) {
+            Log::error('Yelo: static GBFS feed unavailable, no bike data can be served.', [
+                'exception' => $exception::class,
+                'status' => $exception instanceof RequestException ? $exception->response->status() : null,
+            ]);
+
+            throw new HttpResponseException(response()->json([
+                'message' => 'Les disponibilites des velos Yelo sont momentanement indisponibles.',
+            ], 503));
+        }
 
         return [
             $this->yeloService->normalizeGbfsStations($feed['data']['stations'] ?? []),
             $this->yeloService->normalizeTimestamp($feed['last_updated'] ?? null),
         ];
+    }
+
+    /**
+     * Appelle l'API temps reel en reessayant une fois en cas de depassement de la limite de debit (429),
+     * puis memorise la reponse comme derniere donnee connue.
+     */
+    private function fetchRealtimeStationsWithRetry(): array
+    {
+        try {
+            $stations = $this->fetchRealtimeStations();
+        } catch (RequestException $exception) {
+            if ($exception->response->status() !== 429) {
+                throw $exception;
+            }
+
+            usleep(self::RATE_LIMIT_RETRY_DELAY_MILLISECONDS * 1000);
+            $stations = $this->fetchRealtimeStations();
+        }
+
+        Cache::forever(self::LAST_KNOWN_CACHE_KEY, $stations);
+
+        return $stations;
     }
 
     private function fetchRealtimeStations(): array

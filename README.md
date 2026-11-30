@@ -346,7 +346,7 @@ YELO_GBFS_URL=https://opendata.agglo-larochelle.fr/sites/default/files/dataset/2
 YELO_AGGLO_API_URL=https://api.agglo-larochelle.fr/production/yelo-api
 YELO_AGGLO_API_KEY=ta-cle-agglo-la-rochelle
 BUS_GTFS_ZIP_URL=https://www.data.gouv.fr/api/1/datasets/r/030b9c31-4237-4355-a4d5-842861d225be
-ORS_API_URL=https://api.openrouteservice.org
+ORS_API_URL=https://api.heigit.org/openrouteservice
 ORS_API_KEY=ta-cle-openrouteservice
 ```
 

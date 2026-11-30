@@ -46,7 +46,7 @@ return [
     ],
 
     'ors' => [
-        'api_url' => env('ORS_API_URL') ?: 'https://api.openrouteservice.org',
+        'api_url' => env('ORS_API_URL') ?: 'https://api.heigit.org/openrouteservice',
         'api_key' => env('ORS_API_KEY'),
     ],
 
